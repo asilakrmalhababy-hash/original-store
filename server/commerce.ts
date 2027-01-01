@@ -1396,6 +1396,7 @@ export const commerceRouter = router({
       }
 
       await ensureOrderItemsFastSchema(db);
+      await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS order_number_sequences (id int AUTO_INCREMENT NOT NULL, createdAt timestamp NOT NULL DEFAULT (now()), PRIMARY KEY (id))"));
       const result = await db.transaction(async tx => {
         const orderLines: Array<{ product: { id: number; name: string; description: string | null; price: number; unit: string; stock: number | null; minQuantity: number; quantityStep: number }; quantity: number; effectiveName?: string; effectiveUnit: string; effectivePrice: number; effectiveLineTotal: number; isWeighed: boolean }> = [];
         let subtotal = 0;
