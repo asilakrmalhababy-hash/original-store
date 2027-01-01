@@ -1461,10 +1461,11 @@ export const commerceRouter = router({
         if (totals.total !== input.expectedTotal || currentQuoteHash !== input.expectedQuoteHash) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "تغيّر السعر أو التوفر أو رسوم التوصيل بعد المعاينة. اعرض الملخص المحدّث قبل تأكيد الطلب." });
         const orderNumber = process.env.ORDER_NUMBER_MODE === "production"
           ? await (async () => {
-              const _baseOffset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 10000) || 0);
+              const _baseOffset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 200000) || 200000);
               const _seqRow = (await tx.select({ value: storeSettings.value }).from(storeSettings).where(eq(storeSettings.key, "order_seq_counter")).limit(1).for("update"))[0];
               const _curVal = _seqRow?.value ? Number(_seqRow.value) : _baseOffset;
-              const _nextNum = (Number.isFinite(_curVal) && _curVal >= _baseOffset ? Math.floor(_curVal) : _baseOffset) + 1;
+              let _nextNum = (Number.isFinite(_curVal) && _curVal >= _baseOffset ? Math.floor(_curVal) : _baseOffset) + 1;
+              while ((await tx.select({ id: orders.id }).from(orders).where(eq(orders.orderNumber, "OR-" + String(_nextNum).padStart(6, "0"))).limit(1))[0]) { _nextNum += 1; }
               await tx.insert(storeSettings).values({ key: "order_seq_counter", value: String(_nextNum) }).onDuplicateKeyUpdate({ set: { value: String(_nextNum) } });
               return "OR-" + String(_nextNum).padStart(6, "0");
             })()
@@ -1504,7 +1505,7 @@ export const commerceRouter = router({
       }).catch(async error => {
         if (!isDuplicateEntry(error)) {
           if (error instanceof TRPCError) throw error;
-          console.error("[Order Place Error]", String(error?.message || error).slice(0, 300));
+          console.error("[Order Place Error]", String((error as any)?.cause?.message || error?.message || error).slice(0, 300));
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "تعذر حفظ الطلب مؤقتاً، يرجى الضغط على تأكيد الطلب مرة أخرى." });
         }
         const concurrent = (await db.select().from(orders).where(inArray(orders.idempotencyKey, [storedIdempotencyKey, input.idempotencyKey])).limit(1))[0];
