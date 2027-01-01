@@ -1463,7 +1463,7 @@ export const commerceRouter = router({
           ? await (async () => {
               const _baseOffset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 10000) || 0);
               const _seqRow = (await tx.select({ value: storeSettings.value }).from(storeSettings).where(eq(storeSettings.key, "order_seq_counter")).limit(1).for("update"))[0];
-              const _curVal = _seqRow && _seqRow.value ? Number(_seqRow.value) : _baseOffset;
+              const _curVal = _seqRow?.value ? Number(_seqRow.value) : _baseOffset;
               const _nextNum = (Number.isFinite(_curVal) && _curVal >= _baseOffset ? Math.floor(_curVal) : _baseOffset) + 1;
               await tx.insert(storeSettings).values({ key: "order_seq_counter", value: String(_nextNum) }).onDuplicateKeyUpdate({ set: { value: String(_nextNum) } });
               return "OR-" + String(_nextNum).padStart(6, "0");
