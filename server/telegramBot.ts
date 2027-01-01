@@ -203,9 +203,9 @@ async function renderInvoicePng(order: any, items: any[]): Promise<Buffer> {
     return `
       <rect x="36" y="${y}" width="728" height="${rowH}" fill="${bg}"/>
       <line x1="36" y1="${y + rowH}" x2="764" y2="${y + rowH}" stroke="#e1ece4" stroke-width="1"/>
-      <text x="746" y="${y + 32}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#143a28" text-anchor="end">${name}</text>
-      <text x="275" y="${y + 32}" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#334155" text-anchor="middle">${qty} × ${price}</text>
-      <text x="58" y="${y + 32}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#13462f" text-anchor="start">${total} ر.ي</text>
+      <text x="746" y="${y + 32}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#143a28" text-anchor="end">${name}</text>
+      <text x="275" y="${y + 32}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" fill="#334155" text-anchor="middle">${qty} × ${price}</text>
+      <text x="58" y="${y + 32}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#13462f" text-anchor="start">${total} ر.ي</text>
     `;
   }).join("\n");
 
@@ -216,39 +216,39 @@ async function renderInvoicePng(order: any, items: any[]): Promise<Buffer> {
     <rect x="0" y="0" width="${width}" height="${headerH - 20}" fill="#13462f"/>
     <rect x="0" y="${headerH - 26}" width="${width}" height="6" fill="#d8b454"/>
 
-    <text x="752" y="72" font-family="DejaVu Sans, Arial, sans-serif" font-size="38" font-weight="800" fill="#d8b454" text-anchor="end">ORIGINAL • أورجنال</text>
-    <text x="752" y="108" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" fill="#e5f2ea" text-anchor="end">فاتورة طلب رسمية</text>
-    <text x="752" y="140" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#c7ddd0" text-anchor="end">صنعاء — شارع الرقاص، جوار بنك الكريمي</text>
+    <text x="752" y="72" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="38" font-weight="800" fill="#d8b454" text-anchor="end">ORIGINAL • أورجنال</text>
+    <text x="752" y="108" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="20" fill="#e5f2ea" text-anchor="end">فاتورة طلب رسمية</text>
+    <text x="752" y="140" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="16" fill="#c7ddd0" text-anchor="end">صنعاء — شارع الرقاص، جوار بنك الكريمي</text>
 
-    <text x="48" y="76" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="start">${escHtml(order.orderNumber)}</text>
-    <text x="48" y="110" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#d8b454" text-anchor="start">${escHtml(STATUS_LABELS[order.status] || order.status)}</text>
-    <text x="48" y="138" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#e5f2ea" text-anchor="start">${escHtml(dt)}</text>
+    <text x="48" y="76" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="start">${escHtml(order.orderNumber)}</text>
+    <text x="48" y="110" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" fill="#d8b454" text-anchor="start">${escHtml(STATUS_LABELS[order.status] || order.status)}</text>
+    <text x="48" y="138" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" fill="#e5f2ea" text-anchor="start">${escHtml(dt)}</text>
 
     <rect x="36" y="${headerH}" width="728" height="132" rx="16" fill="#ffffff" stroke="#d8e6dc" stroke-width="1.5"/>
-    <text x="742" y="${headerH + 38}" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#13462f" text-anchor="end">العميل: ${escHtml(order.recipientName)}</text>
-    <text x="742" y="${headerH + 74}" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" fill="#334155" text-anchor="end">العنوان: ${escHtml(order.city)} — ${escHtml(order.district)}</text>
-    <text x="742" y="${headerH + 108}" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#475569" text-anchor="end">المعلم: ${escHtml(order.addressDetails || "—")}</text>
-    <text x="58" y="${headerH + 38}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#13462f" text-anchor="start">+${normalizeWaPhone(order.phone || "")}</text>
+    <text x="742" y="${headerH + 38}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="19" font-weight="700" fill="#13462f" text-anchor="end">العميل: ${escHtml(order.recipientName)}</text>
+    <text x="742" y="${headerH + 74}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" fill="#334155" text-anchor="end">العنوان: ${escHtml(order.city)} — ${escHtml(order.district)}</text>
+    <text x="742" y="${headerH + 108}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="16" fill="#475569" text-anchor="end">المعلم: ${escHtml(order.addressDetails || "—")}</text>
+    <text x="58" y="${headerH + 38}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#13462f" text-anchor="start">+${normalizeWaPhone(order.phone || "")}</text>
 
     <rect x="36" y="${headerH + infoH}" width="728" height="${tableHeaderH}" rx="10" fill="#13462f"/>
-    <text x="746" y="${headerH + infoH + 28}" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="end">الصنف</text>
-    <text x="275" y="${headerH + infoH + 28}" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="middle">الكمية × السعر</text>
-    <text x="58" y="${headerH + infoH + 28}" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="start">الإجمالي</text>
+    <text x="746" y="${headerH + infoH + 28}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="end">الصنف</text>
+    <text x="275" y="${headerH + infoH + 28}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="middle">الكمية × السعر</text>
+    <text x="58" y="${headerH + infoH + 28}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#d8b454" text-anchor="start">الإجمالي</text>
 
     ${rowsSvg}
 
     <rect x="36" y="${tY}" width="728" height="150" rx="16" fill="#ffffff" stroke="#d8b454" stroke-width="2"/>
-    <text x="742" y="${tY + 42}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" fill="#475569" text-anchor="end">قيمة المنتجات</text>
-    <text x="62" y="${tY + 42}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.subtotal || 0).toLocaleString("en-US")} ر.ي</text>
+    <text x="742" y="${tY + 42}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" fill="#475569" text-anchor="end">قيمة المنتجات</text>
+    <text x="62" y="${tY + 42}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.subtotal || 0).toLocaleString("en-US")} ر.ي</text>
 
-    <text x="742" y="${tY + 78}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" fill="#475569" text-anchor="end">رسوم التوصيل</text>
-    <text x="62" y="${tY + 78}" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.deliveryFee || 0) === 0 ? "مجاني" : Number(order.deliveryFee || 0).toLocaleString("en-US") + " ر.ي"}</text>
+    <text x="742" y="${tY + 78}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" fill="#475569" text-anchor="end">رسوم التوصيل</text>
+    <text x="62" y="${tY + 78}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.deliveryFee || 0) === 0 ? "مجاني" : Number(order.deliveryFee || 0).toLocaleString("en-US") + " ر.ي"}</text>
 
     <line x1="58" y1="${tY + 98}" x2="742" y2="${tY + 98}" stroke="#e1ece4" stroke-width="1.5"/>
-    <text x="742" y="${tY + 132}" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#13462f" text-anchor="end">الإجمالي النهائي</text>
-    <text x="62" y="${tY + 132}" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="800" fill="#13462f" text-anchor="start">${Number(order.total || 0).toLocaleString("en-US")} ر.ي</text>
+    <text x="742" y="${tY + 132}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="22" font-weight="800" fill="#13462f" text-anchor="end">الإجمالي النهائي</text>
+    <text x="62" y="${tY + 132}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="25" font-weight="800" fill="#13462f" text-anchor="start">${Number(order.total || 0).toLocaleString("en-US")} ر.ي</text>
 
-    <text x="${width / 2}" y="${height - 26}" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#64748b" text-anchor="middle">شكراً لتسوقك من متجر أورجنال — ORIGINAL</text>
+    <text x="${width / 2}" y="${height - 26}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="16" fill="#64748b" text-anchor="middle">شكراً لتسوقك من متجر أورجنال — ORIGINAL</text>
   </svg>`;
 
   return await sharp(Buffer.from(svg)).png({ quality: 92 }).toBuffer();
