@@ -1461,13 +1461,13 @@ export const commerceRouter = router({
         if (totals.total !== input.expectedTotal || currentQuoteHash !== input.expectedQuoteHash) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "تغيّر السعر أو التوفر أو رسوم التوصيل بعد المعاينة. اعرض الملخص المحدّث قبل تأكيد الطلب." });
         const orderNumber = process.env.ORDER_NUMBER_MODE === "production"
           ? await (async () => {
-              const sequence = await tx.insert(orderNumberSequences).values({});
-              const number = Number(sequence[0].insertId);
-              if (!Number.isSafeInteger(number) || number < 1) {
-                throw new Error("تعذر إنشاء الرقم التسلسلي للطلب");
-              }
-              const _offset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 10000) || 0);
-              return "OR-" + String(number + _offset).padStart(6, "0");
+              const _baseOffset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 10000) || 0);
+              const _seqRows: any = await tx.execute(sql.raw("SELECT `value` FROM store_settings WHERE `key` = 'order_seq_counter' FOR UPDATE"));
+              const _rowArr = Array.isArray(_seqRows) && Array.isArray(_seqRows[0]) ? _seqRows[0] : (Array.isArray(_seqRows) ? _seqRows : []);
+              const _curVal = _rowArr[0] && _rowArr[0].value ? Number(_rowArr[0].value) : _baseOffset;
+              const _nextNum = (Number.isFinite(_curVal) && _curVal >= _baseOffset ? Math.floor(_curVal) : _baseOffset) + 1;
+              await tx.execute(sql`INSERT INTO store_settings (\`key\`, \`value\`) VALUES ('order_seq_counter', ${String(_nextNum)}) ON DUPLICATE KEY UPDATE \`value\` = ${String(_nextNum)}`);
+              return "OR-" + String(_nextNum).padStart(6, "0");
             })()
           : "TEST-" + Date.now().toString(36).toUpperCase() + "-" + nanoid(5).toUpperCase();
         const inserted = await tx.insert(orders).values({
