@@ -986,7 +986,9 @@ function resolveServerVariantOption(product: any, itemName?: string): { price: n
           const colonIdx = entry.indexOf(":");
           if (colonIdx !== -1) {
             const oName = entry.slice(0, colonIdx).trim();
-            const oPrice = parseFloat(entry.slice(colonIdx + 1).trim());
+            const _rawP = entry.slice(colonIdx + 1).trim();
+            const _pTok = _rawP.includes(":") ? _rawP.slice(0, _rawP.indexOf(":")).trim() : _rawP;
+            const oPrice = parseFloat(_pTok);
             if (oName && !isNaN(oPrice) && oPrice > 0) {
               dbPriceMap[oName] = Math.round(oPrice);
             }
@@ -997,10 +999,10 @@ function resolveServerVariantOption(product: any, itemName?: string): { price: n
   }
 
   let innerParen = "";
-  const parenMatches = Array.from(rawItemName.matchAll(/\(([^()]+)\)/g));
-  if (parenMatches.length > 0) {
-    innerParen = parenMatches.map(m => m[1].trim()).filter(s => s.includes(":")).join("، ");
-    if (!innerParen) innerParen = parenMatches[parenMatches.length - 1][1].trim();
+  const firstParen = rawItemName.indexOf("(");
+  const lastParen = rawItemName.lastIndexOf(")");
+  if (firstParen !== -1 && lastParen > firstParen) {
+    innerParen = rawItemName.slice(firstParen + 1, lastParen).trim();
   } else if (rawItemName.includes(":")) {
     innerParen = rawItemName;
   }
@@ -1020,7 +1022,10 @@ function resolveServerVariantOption(product: any, itemName?: string): { price: n
       const cleanSeg = seg.replace(/[×xX*]\s*\d+.*$/, "").trim();
       const colonIdx = cleanSeg.indexOf(":");
       const optName = (colonIdx !== -1 ? cleanSeg.slice(0, colonIdx) : cleanSeg).replace(/—.*$/, "").trim();
-      const labelPriceRaw = colonIdx !== -1 ? parseFloat(cleanSeg.slice(colonIdx + 1).trim()) : NaN;
+      const afterColon = colonIdx !== -1 ? cleanSeg.slice(colonIdx + 1).trim() : "";
+      const secondColon = afterColon.indexOf(":");
+      const priceToken = secondColon !== -1 ? afterColon.slice(0, secondColon).trim() : afterColon;
+      const labelPriceRaw = colonIdx !== -1 ? parseFloat(priceToken) : NaN;
 
       let resolvedSegPrice = dbPriceMap[optName];
       if (resolvedSegPrice === undefined) {
@@ -1264,7 +1269,12 @@ export const commerceRouter = router({
         }
         if (item.quantity < product.minQuantity || (item.quantity - product.minQuantity) % product.quantityStep !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "الكمية المطلوبة من «" + product.name + "» لا توافق وحدة البيع." });
         if (product.stock !== null && product.stock < item.quantity) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "الكمية المتوفرة من «" + product.name + "» لا تكفي." });
-        const vOpt = resolveServerVariantOption(product, (item as any).name); return { productId: product.id, name: vOpt.name, quantity: item.quantity, unit: vOpt.unit, price: vOpt.price, lineTotal: vOpt.price * item.quantity };
+        const _qLabel = ((item as any).variant && String((item as any).variant).trim()) ? (product.name + " (" + String((item as any).variant).trim() + ")") : (item as any).name;
+        const vOpt = resolveServerVariantOption(product, _qLabel);
+        if (!Number.isFinite(vOpt.price) || vOpt.price <= 0) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "تعذر التحقق من سعر «" + product.name + "». يرجى إعادة اختيار الحجم وتحديث السلة." });
+        }
+        return { productId: product.id, name: vOpt.name, quantity: item.quantity, unit: vOpt.unit, price: vOpt.price, lineTotal: vOpt.price * item.quantity };
       });
       const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
       if (!Number.isSafeInteger(subtotal) || subtotal > 100000000000) throw new TRPCError({ code: "BAD_REQUEST", message: "إجمالي السلة يتجاوز الحد المسموح." });
@@ -1432,24 +1442,29 @@ export const commerceRouter = router({
             const weightUnit = formatServerWeightGrams(grams);
             subtotal += item.customAmountTotal;
             if (!Number.isSafeInteger(subtotal) || subtotal > 100000000000) throw new TRPCError({ code: "BAD_REQUEST", message: "إجمالي السلة يتجاوز الحد المسموح." });
-            orderLines.push({ product, quantity: 1, effectiveUnit: weightUnit, effectivePrice: item.customAmountTotal, effectiveLineTotal: item.customAmountTotal, isWeighed: true });
+            orderLines.push({ product, quantity: 1, effectiveName: product.name, effectiveUnit: weightUnit, effectivePrice: item.customAmountTotal, effectiveLineTotal: item.customAmountTotal, isWeighed: true });
           } else {
             if (item.quantity < product.minQuantity || (item.quantity - product.minQuantity) % product.quantityStep !== 0) {
               throw new TRPCError({ code: "BAD_REQUEST", message: "الكمية المطلوبة من «" + product.name + "» لا توافق وحدة البيع." });
             }
             if (product.stock !== null && product.stock < item.quantity) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "الكمية المتوفرة من «" + product.name + "» لا تكفي." });
-            const lineTotal = product.price * item.quantity;
+            const _cLabel = ((item as any).variant && String((item as any).variant).trim()) ? (product.name + " (" + String((item as any).variant).trim() + ")") : (item as any).name;
+            const vOpt = resolveServerVariantOption(product, _cLabel);
+            if (!Number.isFinite(vOpt.price) || vOpt.price <= 0) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "تعذر التحقق من سعر «" + product.name + "». يرجى إعادة اختيار الحجم وتحديث السلة." });
+            }
+            const lineTotal = vOpt.price * item.quantity;
             subtotal += lineTotal;
             if (!Number.isSafeInteger(subtotal) || subtotal > 100000000000) throw new TRPCError({ code: "BAD_REQUEST", message: "إجمالي السلة يتجاوز الحد المسموح." });
-            orderLines.push({ product, quantity: item.quantity, effectiveUnit: product.unit, effectivePrice: product.price, effectiveLineTotal: lineTotal, isWeighed: false });
+            orderLines.push({ product, quantity: item.quantity, effectiveName: vOpt.name, effectiveUnit: vOpt.unit, effectivePrice: vOpt.price, effectiveLineTotal: lineTotal, isWeighed: false });
           }
         }
         const finalDeliveryFee = deliveryFeeForCity(settings, input.city, input.district, input.phone, subtotal) ?? prelimDeliveryFee;
         const totals = orderTotals(subtotal, finalDeliveryFee, appliedOffer, settings);
         const currency = settings.currency || "ر.ي";
-        const currentLines = orderLines.map(line => ({ productId: line.product.id, name: line.product.name, quantity: line.quantity, unit: line.effectiveUnit, price: line.effectivePrice, lineTotal: line.effectiveLineTotal }));
+        const currentLines = orderLines.map(line => ({ productId: line.product.id, name: (line as any).effectiveName || line.product.name, quantity: line.quantity, unit: line.effectiveUnit, price: line.effectivePrice, lineTotal: line.effectiveLineTotal }));
         const currentQuoteHash = quoteFingerprint(currentLines, totals, currency, appliedOffer?.id ?? null);
-        if (false && (totals.total !== input.expectedTotal || currentQuoteHash !== input.expectedQuoteHash)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "تغيّر السعر أو التوفر أو رسوم التوصيل بعد المعاينة. اعرض الملخص المحدّث قبل تأكيد الطلب." });
+        if (totals.total !== input.expectedTotal || currentQuoteHash !== input.expectedQuoteHash) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "تغيّر السعر أو التوفر أو رسوم التوصيل بعد المعاينة. اعرض الملخص المحدّث قبل تأكيد الطلب." });
         const orderNumber = process.env.ORDER_NUMBER_MODE === "production"
           ? await (async () => {
               const sequence = await tx.insert(orderNumberSequences).values({});

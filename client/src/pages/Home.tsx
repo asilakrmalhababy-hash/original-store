@@ -592,9 +592,10 @@ function extractVariantPriceV104(rawText: any, fallbackPrice: any, productObj?: 
   }
 
   let targetStr = "";
-  const parenMatches = Array.from(combined.matchAll(/\(([^()]+)\)/g));
-  if (parenMatches.length > 0) {
-    targetStr = parenMatches.map(m => m[1].trim()).filter(s => s.includes(":")).join("، ");
+  const _fp = combined.indexOf("(");
+  const _lp = combined.lastIndexOf(")");
+  if (_fp !== -1 && _lp > _fp) {
+    targetStr = combined.slice(_fp + 1, _lp).trim();
   } else if (combined.includes(":")) {
     targetStr = combined;
   }
@@ -611,7 +612,9 @@ function extractVariantPriceV104(rawText: any, fallbackPrice: any, productObj?: 
       const cIdx = cleanSeg.indexOf(":");
       if (cIdx !== -1) {
         const oName = cleanSeg.slice(0, cIdx).trim();
-        const lPrice = parseFloat(cleanSeg.slice(cIdx + 1).trim());
+        const _afterC = cleanSeg.slice(cIdx + 1).trim();
+        const _pTok = _afterC.includes(":") ? _afterC.slice(0, _afterC.indexOf(":")).trim() : _afterC;
+        const lPrice = parseFloat(_pTok);
         const finalP = dbPriceMap[oName] ?? (!isNaN(lPrice) && lPrice > 0 ? lPrice : 0);
         if (finalP > 0) {
           totalW += finalP * sQty;
