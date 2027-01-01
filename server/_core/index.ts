@@ -14,6 +14,7 @@ import { getDb } from "../db";
 import { storeSettings } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { createContext } from "./context";
+import { registerTelegramBotRoutes } from "../telegramBot";
 import { sdk } from "./sdk";
 
 async function requireAdminHttp(req: any, res: any, next: any) {
@@ -37,6 +38,7 @@ async function startServer() {
   const app = express();
 
   registerAiEngineV112(app);
+  registerTelegramBotRoutes(app, requireAdminHttp);
   app.post("/api/admin/order-add-item", requireAdminHttp, express.json({ limit: "10mb" }), async (req, res) => {
     try {
       const result = await addInvoiceItemToOrderV99(req.body || {});

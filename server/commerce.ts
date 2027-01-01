@@ -277,32 +277,7 @@ async function notifyOwnerNewOrder(orderId: number, orderNumber: string, total: 
   const now = Date.now();
   if (__recentAdminPushLocks.has(lockKey) && now - (__recentAdminPushLocks.get(lockKey) || 0) < 8000) return;
   __recentAdminPushLocks.set(lockKey, now);
-  const tgToken = String(process.env.TELEGRAM_BOT_TOKEN || "").trim();
-  const tgChatIds = String(process.env.TELEGRAM_CHAT_ID || "").split(",").map(x => x.trim()).filter(Boolean);
-  if (tgToken && tgChatIds.length) {
-    const tgShort = orderNumber.split("-").pop() || orderNumber;
-    const tgUrl = "https://original-store-xmyf.onrender.com/admin/orders?order=" + encodeURIComponent(orderNumber);
-    const tgLines = [
-      "🛍️ طلب جديد في أورجنال #" + tgShort,
-      "💰 الإجمالي: " + total.toLocaleString("en-US") + " ر.ي",
-      recipientName ? "👤 العميل: " + recipientName + (area ? " (" + area + ")" : "") : "",
-      "🔗 فتح الطلب: " + tgUrl,
-    ].filter(Boolean).join("\n");
-    await Promise.allSettled(tgChatIds.map(async (chatId) => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6000);
-      try {
-        await fetch("https://api.telegram.org/bot" + tgToken + "/sendMessage", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: chatId, text: tgLines }),
-          signal: ctrl.signal,
-        });
-      } catch {} finally {
-        clearTimeout(timer);
-      }
-    }));
-  }
+  void sendRichOrderToTelegram(orderId).catch(() => {});
   const db = await database();
   const targets = await getAllAdminPushTargets(db);
   if (!targets.length) return;
