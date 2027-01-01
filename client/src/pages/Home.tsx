@@ -3300,7 +3300,7 @@ function OrdersPage() {
   const [permission, setPermission] = useState(getPushPermissionState);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushPending, setPushPending] = useState(false);
-  const [reorder, setReorder] = useState<Array<{ productId: number; quantity: number }> | null>(null);
+  const [reorder, setReorder] = useState<Array<{ productId: number; quantity: number; name?: string; unit?: string; unitPrice?: number }> | null>(null);
   const reorderQuery = trpc.commerce.catalog.productsForReorder.useQuery({ ids: reorder?.map(item => item.productId) ?? [1] }, { enabled: Boolean(reorder), retry: 1 });
 
   useEffect(() => {
@@ -3373,7 +3373,18 @@ function OrdersPage() {
         quantity = minimum + Math.max(0, Math.floor((bounded - minimum) / step)) * step;
         if (quantity > product.stock) continue;
       }
-      add(product, quantity); added += 1;
+      const _rawName = String(line.name || "").trim();
+      const _fp = _rawName.indexOf("(");
+      const _lp = _rawName.lastIndexOf(")");
+      const _variantStr = (_fp !== -1 && _lp > _fp) ? _rawName.slice(_fp + 1, _lp).trim() : "";
+      const _reorderedItem = {
+        ...product,
+        name: _rawName || product.name,
+        variant: _variantStr || (product as any).variant,
+        unit: line.unit || product.unit,
+        price: (line.unitPrice && line.unitPrice > 0) ? line.unitPrice : product.price,
+      };
+      add(_reorderedItem, quantity); added += 1;
     }
     if (added) toast.success('أُضيف ' + added + ' منتج إلى السلة.');
     else toast.error('لا توجد منتجات متاحة من هذا الطلب الآن.');
@@ -3531,7 +3542,7 @@ function OrdersPage() {
             type='button'
             className='button button-primary full-button'
             disabled={reorderQuery.isFetching}
-            onClick={() => setReorder(selectedOrder.items.filter((item: any): item is typeof item & { productId: number } => typeof item.productId === 'number').map((item: any) => ({ productId: item.productId, quantity: item.quantity, name: item.productName || item.name })))}
+            onClick={() => setReorder(selectedOrder.items.filter((item: any): item is typeof item & { productId: number } => typeof item.productId === 'number').map((item: any) => ({ productId: item.productId, quantity: item.quantity, name: item.productName || item.name, unit: item.unit, unitPrice: Number(item.unitPrice || item.price || 0) })))}
             style={{ height: '46px', borderRadius: '14px', fontSize: '14px', fontWeight: 900 }}
           >
             <ShoppingCart size={17} /> إضافة الطلب إلى السلة مجدداً
