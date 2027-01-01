@@ -1141,9 +1141,17 @@ export const commerceRouter = router({
         .where(and(eq(productRecommendations.productId, product.id), eq(products.isPublished, true), eq(products.isAvailable, true)));
       return { ...toFastImg("product", product), recommendations: linked.map(row => toFastImg("product", row.product)) };
     })),
-    productsForReorder: publicProcedure.input(z.object({ ids: z.array(safeId).min(1).max(5000) })).query(async ({ input }) => {
+    productsForReorder: publicProcedure.input(z.object({ ids: z.array(safeId).min(1).max(200) })).query(async ({ input }) => {
+      const uniqIds = [...new Set(input.ids)];
+      const idSet = new Set(uniqIds);
+      const cached = (globalThis as any).__fastHomeData?.products;
+      if (Array.isArray(cached) && cached.length > 0) {
+        const hit = cached.filter((p: any) => idSet.has(p.id) && p.isPublished && p.isAvailable);
+        if (hit.length === uniqIds.length) return hit.map((r: any) => toFastImg('product', r));
+      }
       const db = await database();
-      const rows = await db.select().from(products).where(and(inArray(products.id, [...new Set(input.ids)]), eq(products.isPublished, true), eq(products.isAvailable, true))); return rows.map(r => toFastImg('product', r));
+      const rows = await db.select().from(products).where(and(inArray(products.id, uniqIds), eq(products.isPublished, true), eq(products.isAvailable, true)));
+      return rows.map(r => toFastImg('product', r));
     }),
   }),
 

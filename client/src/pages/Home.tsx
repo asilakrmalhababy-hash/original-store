@@ -3376,10 +3376,15 @@ function OrdersPage() {
       const _rawName = String(line.name || "").trim();
       const _fp = _rawName.indexOf("(");
       const _lp = _rawName.lastIndexOf(")");
-      const _variantStr = (_fp !== -1 && _lp > _fp) ? _rawName.slice(_fp + 1, _lp).trim() : "";
+      let _variantStr = (_fp !== -1 && _lp > _fp) ? _rawName.slice(_fp + 1, _lp).trim() : "";
+      const _cleanTitle = (_fp !== -1 && _lp > _fp) ? _rawName.slice(0, _fp).trim() : _rawName;
+      if (_variantStr && _variantStr.includes("(")) {
+        const _i = _variantStr.indexOf(")");
+        if (_i !== -1 && _variantStr.includes(")(")) _variantStr = _variantStr.slice(0, _i).trim();
+      }
       const _reorderedItem = {
         ...product,
-        name: _rawName || product.name,
+        name: _cleanTitle || product.name,
         variant: _variantStr || (product as any).variant,
         unit: line.unit || product.unit,
         price: (line.unitPrice && line.unitPrice > 0) ? line.unitPrice : product.price,
