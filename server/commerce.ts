@@ -14,6 +14,7 @@ import { and, asc, desc, eq, gt, inArray, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { storagePut, uploadToCloudinary } from "./storage";
 import { getDb, resetDbPool } from "./db";
+import { sendRichOrderToTelegram } from "./telegramBot";
 import {
   addresses,
   banners,

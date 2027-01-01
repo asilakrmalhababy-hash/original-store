@@ -436,7 +436,21 @@ export function registerTelegramBotRoutes(app: Express, requireAdminHttp: any) {
       if (!chatIds.includes(chatId)) return res.status(200).json({ ok: true });
 
       const text = String(update.message.text || "").trim();
-      if (text === "/today") {
+      if (text === "/start") {
+        await tgCall(token, "sendMessage", {
+          chat_id: chatId,
+          text: [
+            "<b>✅ أهلاً بك في بوت تحكم أورجنال</b>",
+            "",
+            "الأوامر المتاحة:",
+            "• /today — ملخص طلبات ومبيعات اليوم",
+            "• /order OR-010001 — عرض بطاقة أي طلب مع الأزرار والفاتورة",
+            "",
+            "أي طلب جديد سيصلك هنا تلقائياً مع أزرار تغيير الحالة (بتأكيد)، صورة الفاتورة، بطاقة المندوب، وواتساب الزبون.",
+          ].join("\n"),
+          parse_mode: "HTML",
+        });
+      } else if (text === "/today") {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
         const todayOrders = await db.select().from(orders).where(gte(orders.createdAt, start)).orderBy(desc(orders.createdAt));
