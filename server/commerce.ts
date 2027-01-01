@@ -1312,7 +1312,7 @@ export const commerceRouter = router({
       if (validPhone) conditions.push(eq(orders.phone, validPhone));
       const whereCond = conditions.length === 1 ? conditions[0] : or(...conditions);
       const candidates = await db.select().from(orders)
-        .where(whereCond).orderBy(desc(orders.createdAt), desc(orders.id)).limit(5000);
+        .where(whereCond).orderBy(desc(orders.createdAt), desc(orders.id)).limit(100);
       const authorized = candidates.filter(order => {
         if (String(order.orderNumber || "").startsWith("REQ-") || order.city === "طلب توفير خاص") return false;
         const key = referenceByNumber.get(order.orderNumber);
@@ -1328,7 +1328,11 @@ export const commerceRouter = router({
         db.select({ id: orderEvents.id, orderId: orderEvents.orderId, status: orderEvents.status, note: orderEvents.note, createdAt: orderEvents.createdAt })
           .from(orderEvents).where(inArray(orderEvents.orderId, orderIds)).orderBy(asc(orderEvents.createdAt)),
       ]);
-      return authorized.map(order => ({
+      return authorized.map(order => {
+        const refKey = referenceByNumber.get(order.orderNumber);
+        const hasDeviceKey = Boolean((refKey && matchesGuestOrderKey(refKey, order.idempotencyKey)) || allInputKeys.some(k => matchesGuestOrderKey(k, order.idempotencyKey)));
+        const safeName = hasDeviceKey ? order.recipientName : (String(order.recipientName || "").trim().slice(0, 2) + "***");
+        return {
         orderNumber: order.orderNumber,
         status: order.status,
         subtotal: order.subtotal,
@@ -1337,13 +1341,13 @@ export const commerceRouter = router({
         total: order.total,
         city: order.city,
         district: order.district,
-        addressDetails: order.addressDetails,
-        recipientName: order.recipientName,
-        phone: order.phone,
+        addressDetails: hasDeviceKey ? order.addressDetails : null,
+        recipientName: safeName,
+        phone: hasDeviceKey ? order.phone : "", 
         createdAt: order.createdAt,
         items: items.filter(item => item.orderId === order.id).map(normalizeOrderItemImage),
         events: events.filter(event => event.orderId === order.id).map(({ id, status, note, createdAt }) => ({ id, status, note, createdAt })),
-      }));
+        }; });
     }),
     subscribeToStatus: publicProcedure.input(z.object({
       refs: z.array(z.object({
@@ -1360,7 +1364,7 @@ export const commerceRouter = router({
       const refNumbers = [...referenceByNumber.keys()].filter(Boolean);
       if (!refNumbers.length) return { subscribed: 0 };
       const candidates = await db.select({ id: orders.id, orderNumber: orders.orderNumber, idempotencyKey: orders.idempotencyKey })
-        .from(orders).where(inArray(orders.orderNumber, refNumbers)).limit(5000);
+        .from(orders).where(inArray(orders.orderNumber, refNumbers)).limit(100);
       const authorized = candidates.filter(order => {
         const key = referenceByNumber.get(order.orderNumber);
         return key ? matchesGuestOrderKey(key, order.idempotencyKey) : false;
@@ -1477,7 +1481,8 @@ export const commerceRouter = router({
               if (!Number.isSafeInteger(number) || number < 1) {
                 throw new Error("تعذر إنشاء الرقم التسلسلي للطلب");
               }
-              return "OR-" + String(number).padStart(6, "0");
+              const _offset = Math.max(0, Number(process.env.ORDER_NUMBER_OFFSET || 10000) || 0);
+              return "OR-" + String(number + _offset).padStart(6, "0");
             })()
           : "TEST-" + Date.now().toString(36).toUpperCase() + "-" + nanoid(5).toUpperCase();
         const inserted = await tx.insert(orders).values({
@@ -2638,11 +2643,12 @@ async function __prewarmCatalog() {
 export async function addInvoiceItemToOrderV99(input: { orderId?: number; orderNumber?: string; name: string; unitPrice: number; quantity: number; productId?: number }) {
   const dbInstance = await getDb();
   if (!dbInstance) throw new Error("Database unavailable");
-  const allOrders = await dbInstance.select().from(orders);
-  const targetOrder = allOrders.find((o: any) =>
-    (input.orderId && Number(o.id) === Number(input.orderId)) ||
-    (input.orderNumber && String(o.orderNumber).trim() === String(input.orderNumber).trim())
-  );
+  let targetOrder: any = null;
+  if (input.orderId) {
+    targetOrder = (await dbInstance.select().from(orders).where(eq(orders.id, Number(input.orderId))).limit(1))[0] || null;
+  } else if (input.orderNumber) {
+    targetOrder = (await dbInstance.select().from(orders).where(eq(orders.orderNumber, String(input.orderNumber).trim())).limit(1))[0] || null;
+  }
   if (!targetOrder) throw new Error("Order not found");
 
   const qty = Math.max(1, Number(input.quantity || 1));

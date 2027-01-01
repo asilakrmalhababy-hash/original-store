@@ -24,9 +24,7 @@ export type InvokeResult = {
   choices: Array<{ index: number; message: { role: Role; content: string }; finish_reason: string | null }>;
 };
 
-const ENCODED_KEYS = [
-  "=EVVCF1Np5ESUxERoRFNxRkVYd1ViZnWNllRzIWekd0VGdEcQhGe5MXbvJUYPJXe5QGRah3XrN3Z"
-];
+const ENCODED_KEYS: string[] = [];
 
 function decodeKey(encoded: string): string {
   try {
@@ -43,8 +41,7 @@ function getAllActiveKeys(): string[] {
     .split(",")
     .map(k => k.trim())
     .filter(Boolean);
-  const fromEncoded = ENCODED_KEYS.map(decodeKey).filter(k => k.startsWith("gsk_") || k.startsWith("sk-"));
-  return [...new Set([...fromEncoded, ...fromEnv])];
+  return [...new Set(fromEnv)];
 }
 
 function extractText(content: MessageContent | MessageContent[]): string {
