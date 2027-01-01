@@ -4,6 +4,20 @@ import path from "path";
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { products } from "../drizzle/schema";
+import { sdk } from "./_core/sdk";
+
+async function requireAdminAiHttp(req: any, res: any, next: any) {
+  try {
+    const user = await sdk.authenticateRequest(req);
+    if (!user || user.role !== "admin" || user.suspended) {
+      return res.status(401).json({ ok: false, error: "غير مصرح: يتطلب تسجيل دخول إداري." });
+    }
+    req.adminUser = user;
+    return next();
+  } catch {
+    return res.status(401).json({ ok: false, error: "غير مصرح: يرجى تسجيل الدخول للوحة التحكم." });
+  }
+}
 
 export interface CustomInstructionV114 {
   id: string;
@@ -1276,11 +1290,11 @@ export function registerAiEngineV112(app: any) {
     }
   };
 
-  app.post("/api/ai-v112/save-training", handleSaveTraining);
-  app.post("/api/ai-studio/config", handleSaveTraining);
-  app.post("/api/ai-studio/save-config", handleSaveTraining);
+  app.post("/api/ai-v112/save-training", requireAdminAiHttp, handleSaveTraining);
+  app.post("/api/ai-studio/config", requireAdminAiHttp, handleSaveTraining);
+  app.post("/api/ai-studio/save-config", requireAdminAiHttp, handleSaveTraining);
 
-  app.post("/api/ai-v112/save-product-info", async (req: any, res: any) => {
+  app.post("/api/ai-v112/save-product-info", requireAdminAiHttp, async (req: any, res: any) => {
     try {
       await ensureStudioTableV114();
       const { productId, productName, aiInfo } = req.body || {};
@@ -1364,7 +1378,7 @@ export function registerAiEngineV112(app: any) {
   app.post("/api/ai-v112/request-store", handleRequestStoreRoute);
   app.post("/api/ai-studio/request-item", handleRequestStoreRoute);
 
-  app.post("/api/ai-v112/manager-reply", async (req: any, res: any) => {
+  app.post("/api/ai-v112/manager-reply", requireAdminAiHttp, async (req: any, res: any) => {
     try {
       await ensureStudioTableV114();
       const { requestId, sessionId, replyText, attachedProductName, attachedProductUrl } = req.body || {};
@@ -1407,7 +1421,7 @@ export function registerAiEngineV112(app: any) {
     }
   });
 
-  app.post("/api/ai-v112/delete-request", async (req: any, res: any) => {
+  app.post("/api/ai-v112/delete-request", requireAdminAiHttp, async (req: any, res: any) => {
     try {
       await ensureStudioTableV114();
       const { requestId } = req.body || {};

@@ -14,6 +14,20 @@ import { getDb } from "../db";
 import { storeSettings } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { createContext } from "./context";
+import { sdk } from "./sdk";
+
+async function requireAdminHttp(req: any, res: any, next: any) {
+  try {
+    const user = await sdk.authenticateRequest(req);
+    if (!user || user.role !== "admin" || user.suspended) {
+      return res.status(401).json({ ok: false, error: "غير مصرح: يتطلب تسجيل دخول إداري." });
+    }
+    req.adminUser = user;
+    return next();
+  } catch {
+    return res.status(401).json({ ok: false, error: "غير مصرح: يرجى تسجيل الدخول للوحة التحكم." });
+  }
+}
 import { serveStatic, setupVite } from "./vite";
 
 const HTTPS_PREFIX = ["ht", "tps", "://"].join("");
@@ -23,7 +37,7 @@ async function startServer() {
   const app = express();
 
   registerAiEngineV112(app);
-  app.post("/api/admin/order-add-item", express.json({ limit: "10mb" }), async (req, res) => {
+  app.post("/api/admin/order-add-item", requireAdminHttp, express.json({ limit: "10mb" }), async (req, res) => {
     try {
       const result = await addInvoiceItemToOrderV99(req.body || {});
       res.json(result);
@@ -43,7 +57,7 @@ async function startServer() {
   const server = createServer(app);
   
   // === ORIGINAL_DB_STATUS_V137_START ===
-  app.get("/api/db-status", async (req: any, res: any) => {
+  app.get("/api/db-status", requireAdminHttp, async (req: any, res: any) => {
     let tempConn: any = null;
     try {
       let runner: any = null;
@@ -203,7 +217,7 @@ async function startServer() {
     } catch (_e) {}
   }
 
-  app.post("/api/v140/admin-broadcast", express.json(), async (req: any, res: any) => {
+  app.post("/api/v140/admin-broadcast", requireAdminHttp, express.json(), async (req: any, res: any) => {
     try {
       await __ensureV140Loaded();
       const body = req.body || {};
@@ -211,7 +225,8 @@ async function startServer() {
       const message = String(body.body || body.message || "").trim();
       const targetType = String(body.targetType || "all").trim();
       const targetValue = String(body.targetValue || "").trim().replace(/^#/, "");
-      const url = String(body.url || "/").trim();
+      const _rawUrl = String(body.url || "/").trim();
+      const url = (_rawUrl.startsWith("/") && !_rawUrl.startsWith("//")) ? _rawUrl : "/";
 
       if (!message) {
         return res.status(400).json({ ok: false, error: "يرجى كتابة نص الإشعار" });
@@ -287,7 +302,7 @@ async function startServer() {
       return res.json({
         ok: true,
         notifications: matched.slice(-5),
-        recentHistory: __v140Broadcasts.slice(-10).reverse()
+        recentHistory: __v140Broadcasts.filter((b) => !b || !b.targetType || b.targetType === "all").slice(-10).reverse()
       });
     } catch (_e) {
       return res.json({ ok: true, notifications: [], recentHistory: [] });
