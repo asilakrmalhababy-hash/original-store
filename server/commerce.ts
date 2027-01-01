@@ -719,17 +719,22 @@ function formatServerWeightGrams(grams: number): string {
 }
 
 function aggregateItems(items: Array<{ productId: number; quantity: number; name?: string; variant?: string; customAmount?: number }>) {
-  const map = new Map<number, { quantity: number; customAmountTotal: number; name?: string }>();
+  const map = new Map<string, { productId: number; quantity: number; customAmountTotal: number; name?: string; variant?: string }>();
   for (const item of items) {
-    const cur = map.get(item.productId) ?? { quantity: 0, customAmountTotal: 0, name: item.name };
+    const vKey = String(item.variant || "").trim();
+    const nKey = String(item.name || "").trim();
+    const customAmt = (item.customAmount && item.customAmount > 0) ? Math.floor(item.customAmount) : 0;
+    const key = item.productId + "::" + (vKey || nKey) + "::" + (customAmt > 0 ? "w" : "s");
+    const cur = map.get(key) ?? { productId: item.productId, quantity: 0, customAmountTotal: 0, name: item.name, variant: item.variant };
     cur.quantity += item.quantity;
     if (!cur.name && item.name) cur.name = item.name;
-    if (item.customAmount && item.customAmount > 0) {
-      cur.customAmountTotal += Math.floor(item.customAmount) * item.quantity;
+    if (!cur.variant && item.variant) cur.variant = item.variant;
+    if (customAmt > 0) {
+      cur.customAmountTotal += customAmt * item.quantity;
     }
-    map.set(item.productId, cur);
+    map.set(key, cur);
   }
-  return [...map.entries()].map(([productId, v]) => ({ productId, quantity: v.quantity, customAmountTotal: v.customAmountTotal, name: v.name })).sort((a, b) => a.productId - b.productId);
+  return [...map.values()].sort((a, b) => (a.productId - b.productId) || String(a.variant || a.name || "").localeCompare(String(b.variant || b.name || "")));
 }
 
 function quoteFingerprint(lines: Array<{ productId: number; name: string; quantity: number; unit: string; price: number; lineTotal: number }>, totals: { subtotal: number; deliveryFee: number; discount: number; total: number }, currency: string, offerId: number | null) {
@@ -1238,7 +1243,7 @@ export const commerceRouter = router({
       if (prelimFee === null) throw new TRPCError({ code: "PRECONDITION_FAILED", message: settings.deliveryEnabled === "true" ? "منطقة التوصيل أو رسومها غير محددة بعد." : "لم يفعّل المتجر التوصيل بعد." });
       const requested = aggregateItems(input.items);
       if (requested.some(item => item.quantity > 10000)) throw new TRPCError({ code: "BAD_REQUEST", message: "الكمية الإجمالية لأحد المنتجات تتجاوز الحد المسموح." });
-      const productIds = requested.map(item => item.productId);
+      const productIds = [...new Set(requested.map(item => item.productId))];
       const idSet = new Set(productIds);
       const cachedProds = Array.isArray(fastHome?.products) ? fastHome.products.filter((p: any) => idSet.has(p.id) && p.isPublished && p.isAvailable) : [];
       const currentProducts = (cachedProds.length === productIds.length) ? cachedProds : await (db || await database()).select({ id: products.id, name: products.name, description: products.description, price: products.price, unit: products.unit, stock: products.stock, minQuantity: products.minQuantity, quantityStep: products.quantityStep }).from(products).where(and(inArray(products.id, productIds), eq(products.isPublished, true), eq(products.isAvailable, true)));
@@ -1413,7 +1418,7 @@ export const commerceRouter = router({
 
       await ensureOrderItemsFastSchema(db);
       const result = await db.transaction(async tx => {
-        const orderLines: Array<{ product: { id: number; name: string; description: string | null; price: number; unit: string; stock: number | null; minQuantity: number; quantityStep: number }; quantity: number; effectiveUnit: string; effectivePrice: number; effectiveLineTotal: number; isWeighed: boolean }> = [];
+        const orderLines: Array<{ product: { id: number; name: string; description: string | null; price: number; unit: string; stock: number | null; minQuantity: number; quantityStep: number }; quantity: number; effectiveName?: string; effectiveUnit: string; effectivePrice: number; effectiveLineTotal: number; isWeighed: boolean }> = [];
         let subtotal = 0;
         for (const item of requested) {
           const product = (await tx.select({
@@ -1483,15 +1488,16 @@ export const commerceRouter = router({
         });
         const orderId = Number(inserted[0].insertId);
         for (const line of orderLines) {
-          const vParts = input.items.filter(i => i.productId === line.product.id && i.variant && i.variant.trim()).map(i => (!line.isWeighed && i.quantity > 1) ? (i.variant!.trim() + " × " + i.quantity) : i.variant!.trim());
-          const baseTitle = vParts.length > 0 ? (line.product.name + " (" + vParts.join("، ") + ")") : (line.isWeighed ? (line.product.name + " (⚖️ " + line.effectiveUnit + ")") : line.product.name);
+          const baseTitle = line.isWeighed
+            ? (line.product.name + " (⚖️ " + line.effectiveUnit + ")")
+            : ((line.effectiveName && line.effectiveName.trim()) ? line.effectiveName.trim() : line.product.name);
           const finalProdName = baseTitle.slice(0, 180);
           await tx.insert(orderItems).values({
             orderId, productId: line.product.id, productName: finalProdName, productImage: "/api/fast-img/product/" + line.product.id,
             unit: line.effectiveUnit, unitPrice: line.effectivePrice, quantity: line.quantity, lineTotal: line.effectiveLineTotal,
           });
           if (line.product.stock !== null) {
-            await tx.update(products).set({ stock: Math.max(0, line.product.stock - line.quantity) }).where(eq(products.id, line.product.id));
+            await tx.update(products).set({ stock: sql`GREATEST(0, ${products.stock} - ${line.quantity})` }).where(eq(products.id, line.product.id));
           }
         }
         if (typeof isRewardCurrentlyActive === "function") {

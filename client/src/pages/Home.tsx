@@ -3531,7 +3531,7 @@ function OrdersPage() {
             type='button'
             className='button button-primary full-button'
             disabled={reorderQuery.isFetching}
-            onClick={() => setReorder(selectedOrder.items.filter((item: any): item is typeof item & { productId: number } => typeof item.productId === 'number').map((item: any) => ({ productId: item.productId, quantity: item.quantity, name: item.name })))}
+            onClick={() => setReorder(selectedOrder.items.filter((item: any): item is typeof item & { productId: number } => typeof item.productId === 'number').map((item: any) => ({ productId: item.productId, quantity: item.quantity, name: item.productName || item.name })))}
             style={{ height: '46px', borderRadius: '14px', fontSize: '14px', fontWeight: 900 }}
           >
             <ShoppingCart size={17} /> إضافة الطلب إلى السلة مجدداً
