@@ -416,7 +416,7 @@ setTimeout(window.__runV129Sync, 15);
 setTimeout(window.__runV129Sync, 60);
 setTimeout(window.__runV129Sync, 160);
 }, true);
-setInterval(window.__runV129Sync, 180);
+setInterval(window.__runV129Sync, 1500);
 }
 })();
 
