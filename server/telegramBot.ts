@@ -178,115 +178,85 @@ function formatDriverCard(order: any, items: any[]): string {
 }
 
 async function renderInvoicePng(order: any, items: any[]): Promise<Buffer> {
-  const cleanStatus: Record<string, string> = {
-    new: "جديد",
-    preparing: "قيد التجهيز",
-    ready: "جاهز للتوصيل",
-    out_for_delivery: "خرج للتوصيل",
-    delivered: "تم التسليم",
-    cancelled: "ملغي",
-  };
-  const dedupeLabel = (s: string) => s.replace(/\(([^()]+)\)\s*\(\1\)/g, "($1)").trim();
-  const fmtMoney = (n: number) => `${Number(n || 0).toLocaleString("en-US")} ر.ي`;
-
-  const W = 600;
-  const shown = items.slice(0, 24);
-  const rowH = 56;
-  const headerH = 148;
-  const metaH = 178;
-  const listHeadH = 38;
-  const listH = Math.max(1, shown.length) * rowH;
-  const hasDiscount = Number(order.discount || 0) > 0;
-  const totalsH = hasDiscount ? 196 : 162;
-  const footerH = 68;
-  const H = headerH + metaH + listHeadH + listH + totalsH + footerH + 40;
-
-  const dt = order.createdAt
-    ? new Date(order.createdAt).toLocaleString("ar-YE", { timeZone: "Asia/Aden", dateStyle: "short", timeStyle: "short" })
-    : "";
-  const stText = escHtml(cleanStatus[order.status] || String(order.status || ""));
-  const phone = `+${normalizeWaPhone(order.phone || "")}`;
-
-  const rows = shown.map((it, idx) => {
-    const y = headerH + metaH + listHeadH + idx * rowH + 20;
-    const rawName = dedupeLabel(String(it.productName || ""));
-    const name = escHtml(rawName.length > 34 ? rawName.slice(0, 33) + "…" : rawName);
+  const sharp = (await import("sharp")).default;
+  const o: any = arguments[0] || {};
+  const list: any[] = Array.isArray(arguments[1]) ? arguments[1] : (o.items || []);
+  const esc = (v: any) => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const cleanName = (v: any) => String(v ?? "").replace(/\(([^()]+)\)\s*\(\1\)/g, "($1)").trim();
+  const fmt = (n: any) => Number(n || 0).toLocaleString("en-US");
+  const stMap: any = { new:"جديد", preparing:"قيد التجهيز", ready:"جاهز للتوصيل", out_for_delivery:"مع المندوب", delivered:"تم التسليم", cancelled:"ملغي" };
+  const st = stMap[String(o.status || "new")] || String(o.status || "جديد");
+  const W = 640, rowH = 44, topInfo = 215, tblY = 305;
+  const rowsH = Math.max(list.length, 1) * rowH;
+  const totY = tblY + 42 + rowsH + 18;
+  const hasDisc = Number(o.discount || 0) > 0;
+  const H = totY + (hasDisc ? 170 : 140) + 52;
+  const addr = [o.city, o.district, o.addressDetails || o.address].filter(Boolean).join(" — ") || "صنعاء";
+  const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("ar-YE", { dateStyle: "medium", timeStyle: "short" }) : "";
+  const rows = list.map((it: any, i: number) => {
+    const y = tblY + 42 + i * rowH;
     const qty = Number(it.quantity || 1);
-    const unitP = Number(it.unitPrice || 0).toLocaleString("en-US");
-    const lineT = Number(it.lineTotal ?? qty * Number(it.unitPrice || 0));
-    const sep = idx < shown.length - 1
-      ? `<line x1="44" y1="${y + rowH}" x2="${W - 44}" y2="${y + rowH}" stroke="#eef3ef" stroke-width="1"/>`
-      : "";
+    const up = Number(it.unitPrice ?? it.price ?? 0);
+    const lt = Number(it.lineTotal ?? it.total ?? qty * up);
+    const nm = esc(cleanName(it.productName || it.name || "منتج")).slice(0, 42);
     return `
-      <text x="${W - 44}" y="${y + 25}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#143a28" text-anchor="end">${name}</text>
-      <text x="${W - 44}" y="${y + 45}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" fill="#64748b" text-anchor="end">${qty} حبة × ${unitP}</text>
-      <text x="44" y="${y + 34}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="#13462f" text-anchor="start"><tspan font-weight="800">${lineT.toLocaleString("en-US")}</tspan><tspan dx="4" font-size="13" fill="#64748b">ر.ي</tspan></text>
-      ${sep}
-    `;
-  }).join("\n");
-
-  const tTop = headerH + metaH + listHeadH + listH + 28;
-  const totalBoxY = tTop + (hasDiscount ? 104 : 72);
-  const discRow = hasDiscount
-    ? `<text x="${W - 44}" y="${tTop + 86}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" fill="#dc2626" text-anchor="end">الخصم</text>
-       <text x="44" y="${tTop + 86}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#dc2626" text-anchor="start">-${Number(order.discount).toLocaleString("en-US")} ر.ي</text>`
-    : "";
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-  <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-    <rect width="${W}" height="${H}" fill="#f5f3ec"/>
-    <rect x="20" y="20" width="${W - 40}" height="${H - 40}" rx="24" fill="#ffffff" stroke="#e2ddd0" stroke-width="1.5"/>
-
-    <!-- Header -->
-    <rect x="20" y="20" width="${W - 40}" height="${headerH}" rx="24" fill="#13462f"/>
-    <rect x="20" y="${headerH - 4}" width="${W - 40}" height="24" fill="#13462f"/>
-    <rect x="20" y="${headerH + 16}" width="${W - 40}" height="5" fill="#d8b454"/>
-
-    <text x="${W / 2}" y="72" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="30" font-weight="800" fill="#d8b454" text-anchor="middle">ORIGINAL</text>
-    <text x="${W / 2}" y="106" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">أورجنال</text>
-    <text x="${W / 2}" y="138" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" fill="#cde0d4" text-anchor="middle">صنعاء — شارع الرقاص، جوار بنك الكريمي</text>
-
-    <!-- Order Meta -->
-    <text x="${W - 44}" y="${headerH + 56}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" fill="#64748b" text-anchor="end">رقم الفاتورة</text>
-    <text x="${W - 44}" y="${headerH + 84}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="22" font-weight="800" fill="#13462f" text-anchor="end">${escHtml(order.orderNumber)}</text>
-
-    <rect x="44" y="${headerH + 46}" width="118" height="32" rx="16" fill="#eef5f0" stroke="#cde0d4" stroke-width="1"/>
-    <text x="103" y="${headerH + 68}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" font-weight="700" fill="#13462f" text-anchor="middle">${stText}</text>
-    <text x="44" y="${headerH + 98}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="12" fill="#64748b" text-anchor="start">${escHtml(dt)}</text>
-
-    <line x1="44" y1="${headerH + 114}" x2="${W - 44}" y2="${headerH + 114}" stroke="#e8ede9" stroke-width="1.5" stroke-dasharray="6,5"/>
-
-    <text x="${W - 44}" y="${headerH + 144}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#143a28" text-anchor="end">${escHtml(order.recipientName || "")}</text>
-    <text x="44" y="${headerH + 144}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#13462f" text-anchor="start">${escHtml(phone)}</text>
-    <text x="${W - 44}" y="${headerH + 170}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" fill="#475569" text-anchor="end">${escHtml(order.city || "")} — ${escHtml(order.district || "")}${order.addressDetails ? " · " + escHtml(order.addressDetails) : ""}</text>
-
-    <!-- Items Header -->
-    <rect x="36" y="${headerH + metaH + 8}" width="${W - 72}" height="32" rx="10" fill="#f4f8f5"/>
-    <text x="${W - 48}" y="${headerH + metaH + 30}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" font-weight="700" fill="#13462f" text-anchor="end">الأصناف المطلوبة (${items.length})</text>
-    <text x="48" y="${headerH + metaH + 30}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" font-weight="700" fill="#13462f" text-anchor="start">المبلغ</text>
-
-    ${rows}
-
-    <!-- Totals -->
-    <line x1="44" y1="${tTop}" x2="${W - 44}" y2="${tTop}" stroke="#e8ede9" stroke-width="1.5" stroke-dasharray="6,5"/>
-
-    <text x="${W - 44}" y="${tTop + 28}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="14" fill="#475569" text-anchor="end">قيمة المنتجات</text>
-    <text x="44" y="${tTop + 28}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.subtotal || 0).toLocaleString("en-US")} ر.ي</text>
-
-    <text x="${W - 44}" y="${tTop + 56}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="14" fill="#475569" text-anchor="end">رسوم التوصيل</text>
-    <text x="44" y="${tTop + 56}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start">${Number(order.deliveryFee || 0) === 0 ? "مجاني" : Number(order.deliveryFee || 0).toLocaleString("en-US") + " ر.ي"}</text>
-
-    ${discRow}
-
-    <rect x="36" y="${totalBoxY}" width="${W - 72}" height="58" rx="14" fill="#13462f"/>
-    <text x="${W - 56}" y="${totalBoxY + 36}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="17" font-weight="700" fill="#e5f2ea" text-anchor="end">الإجمالي النهائي</text>
-    <text x="56" y="${totalBoxY + 38}" direction="ltr" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="22" font-weight="800" fill="#d8b454" text-anchor="start"><tspan>${Number(order.total || 0).toLocaleString("en-US")}</tspan><tspan dx="5" font-size="15" fill="#e5f2ea">ر.ي</tspan></text>
-
-    <!-- Footer -->
-    <text x="${W / 2}" y="${H - 46}" font-family="Noto Sans Arabic, DejaVu Sans, sans-serif" font-size="13" font-weight="700" fill="#13462f" text-anchor="middle">شكراً لتسوقك من متجر أورجنال</text>
-  </svg>`;
-
-  return await sharp(Buffer.from(svg)).png({ quality: 94 }).toBuffer();
+      <line x1="44" y1="${y + rowH}" x2="${W - 44}" y2="${y + rowH}" stroke="#ECE8DF" stroke-width="1"/>
+      <text x="${W - 52}" y="${y + 28}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="14" font-weight="600" fill="#1F2933">${nm}</text>
+      <text x="275" y="${y + 28}" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#4A5560">${qty}</text>
+      <text x="195" y="${y + 28}" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#4A5560">${fmt(up)}</text>
+      <text x="52" y="${y + 28}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="14" font-weight="700" fill="#13462F">${fmt(lt)} ر.ي</text>`;
+  }).join("");
+  const cy = Math.round(H / 2);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <rect width="${W}" height="${H}" fill="#FFFFFF"/>
+  <rect x="18" y="18" width="${W - 36}" height="${H - 36}" fill="none" stroke="#E5DFD3" stroke-width="1.2"/>
+  <rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="#D8B454" stroke-width="0.8" opacity="0.65"/>
+  <g stroke="#13462F" stroke-width="2" fill="none">
+    <path d="M18 46 V18 H46"/><path d="M${W-46} 18 H${W-18} V46"/>
+    <path d="M18 ${H-46} V${H-18} H46"/><path d="M${W-46} ${H-18} H${W-18} V${H-46}"/>
+  </g>
+  <g opacity="0.045" transform="translate(${W/2},${cy}) rotate(-18)">
+    <circle r="135" fill="none" stroke="#13462F" stroke-width="4"/>
+    <circle r="122" fill="none" stroke="#D8B454" stroke-width="1.5"/>
+    <text y="-6" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="40" font-weight="800" fill="#13462F" letter-spacing="5">ORIGINAL</text>
+    <text y="38" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="34" font-weight="700" fill="#13462F">أورجنال</text>
+  </g>
+  <text x="${W - 48}" y="86" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="30" font-weight="800" fill="#13462F" letter-spacing="2">ORIGINAL</text>
+  <text x="${W - 48}" y="114" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="18" font-weight="700" fill="#B58E2E">متجر أورجنال</text>
+  <text x="${W - 48}" y="136" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="12" fill="#6B7280">فاتورة طلب رسمية</text>
+  <text x="48" y="84" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="22" font-weight="800" fill="#13462F">${esc(o.orderNumber || "")}</text>
+  <text x="48" y="106" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="12" fill="#6B7280">${esc(dt)}</text>
+  <rect x="48" y="116" width="104" height="26" rx="4" fill="#F4F8F5" stroke="#13462F" stroke-width="0.9"/>
+  <text x="100" y="134" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="12" font-weight="700" fill="#13462F">${esc(st)}</text>
+  <line x1="48" y1="162" x2="${W/2 - 14}" y2="162" stroke="#D8B454" stroke-width="1.2"/>
+  <polygon points="${W/2},156 ${W/2+7},162 ${W/2},168 ${W/2-7},162" fill="#D8B454"/>
+  <line x1="${W/2 + 14}" y1="162" x2="${W - 48}" y2="162" stroke="#D8B454" stroke-width="1.2"/>
+  <text x="${W - 50}" y="${topInfo - 22}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="11" fill="#8C939A">بيانات العميل</text>
+  <text x="${W - 50}" y="${topInfo}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="15" font-weight="700" fill="#1F2933">${esc(o.recipientName || "عميل")}</text>
+  <text x="${W - 50}" y="${topInfo + 22}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#4A5560">${esc(o.phone || "")}</text>
+  <text x="50" y="${topInfo - 22}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="11" fill="#8C939A">عنوان التوصيل</text>
+  <text x="50" y="${topInfo}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#1F2933">${esc(addr).slice(0, 48)}</text>
+  <line x1="44" y1="262" x2="${W - 44}" y2="262" stroke="#ECE8DF" stroke-width="1"/>
+  <rect x="44" y="${tblY}" width="${W - 88}" height="38" fill="#F6F4EE"/>
+  <line x1="44" y1="${tblY}" x2="${W - 44}" y2="${tblY}" stroke="#13462F" stroke-width="1.4"/>
+  <text x="${W - 52}" y="${tblY + 24}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="12" font-weight="700" fill="#13462F">الصنف</text>
+  <text x="275" y="${tblY + 24}" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="12" font-weight="700" fill="#13462F">الكمية</text>
+  <text x="195" y="${tblY + 24}" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="12" font-weight="700" fill="#13462F">السعر</text>
+  <text x="52" y="${tblY + 24}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="12" font-weight="700" fill="#13462F">الإجمالي</text>
+  ${rows}
+  <text x="${W - 52}" y="${totY + 24}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#5A636C">المجموع الفرعي</text>
+  <text x="52" y="${totY + 24}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#1F2933">${fmt(o.subtotal)} ر.ي</text>
+  <text x="${W - 52}" y="${totY + 52}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#5A636C">رسوم التوصيل</text>
+  <text x="52" y="${totY + 52}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#1F2933">${fmt(o.deliveryFee)} ر.ي</text>
+  ${hasDisc ? `<text x="${W - 52}" y="${totY + 80}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#B58E2E">الخصم</text><text x="52" y="${totY + 80}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="13" fill="#B58E2E">-${fmt(o.discount)} ر.ي</text>` : ""}
+  <rect x="44" y="${totY + (hasDisc ? 98 : 70)}" width="280" height="44" fill="#F4F8F5"/>
+  <line x1="44" y1="${totY + (hasDisc ? 98 : 70)}" x2="324" y2="${totY + (hasDisc ? 98 : 70)}" stroke="#D8B454" stroke-width="1.6"/>
+  <text x="310" y="${totY + (hasDisc ? 126 : 98)}" text-anchor="end" font-family="Noto Sans Arabic, sans-serif" font-size="15" font-weight="800" fill="#13462F">الإجمالي النهائي</text>
+  <text x="54" y="${totY + (hasDisc ? 126 : 98)}" text-anchor="start" font-family="Noto Sans Arabic, sans-serif" font-size="18" font-weight="800" fill="#13462F">${fmt(o.total)} ر.ي</text>
+  <line x1="120" y1="${H - 64}" x2="${W - 120}" y2="${H - 64}" stroke="#E5DFD3" stroke-width="1"/>
+  <text x="${W/2}" y="${H - 42}" text-anchor="middle" font-family="Noto Sans Arabic, sans-serif" font-size="12" fill="#6B7280">متجر أورجنال • صنعاء، شارع الرقاص • شكراً لتعاملك معنا</text>
+</svg>`;
+  return await sharp(Buffer.from(svg)).png().toBuffer();
 }
 
 export async function sendRichOrderToTelegram(orderId: number): Promise<boolean> {
